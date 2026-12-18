@@ -22,10 +22,20 @@ private final class CornerFiller {
         window.hasShadow = false
         window.ignoresMouseEvents = true
         window.backgroundColor = color
+        // A layer-backed view paints the colour itself, so the window is never left blank after a resize.
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.backgroundColor = color.cgColor
+        window.contentView = view
         window.level = .normal
         window.animationBehavior = .none
         // Hidden from Mission Control/Exposé and ⌘` cycling; follows the user between Spaces.
         window.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
+    }
+
+    func setColor(_ color: NSColor) {
+        window.backgroundColor = color
+        window.contentView?.layer?.backgroundColor = color.cgColor
     }
 }
 
@@ -84,7 +94,7 @@ final class WindowManager {
     /// Re-apply settings (colour, pinning) to everything.
     func refreshAll() {
         let color = settings.resolvedCornerColor
-        for f in fillers.values { f.window.backgroundColor = color }
+        for f in fillers.values { f.setColor(color) }
         if settings.snapToTop {
             for f in fillers.values { pin(f.axWindow) }
         }
@@ -212,7 +222,7 @@ final class WindowManager {
             }
             // CG bounds are top-left origin; AppKit frames are bottom-left.
             let frame = NSRect(x: cgRect.minX, y: primaryHeight - cgRect.maxY, width: cgRect.width, height: cgRect.height)
-            if filler.window.frame != frame { filler.window.setFrame(frame, display: false) }
+            if filler.window.frame != frame { filler.window.setFrame(frame, display: true) }
             filler.window.order(.below, relativeTo: Int(wid))
         }
     }
