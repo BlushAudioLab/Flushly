@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "SquareSnap",
+    name: "Flushly",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "SquareSnap",
-            path: "Sources/SquareSnap"
+            name: "Flushly",
+            path: "Sources/Flushly"
         )
     ]
 )

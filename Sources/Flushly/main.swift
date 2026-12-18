@@ -10,9 +10,9 @@ MainActor.assumeIsolated {
     }
 }
 
-/// Append a line to ~/Library/Logs/SquareSnap.log (for diagnosing behaviour on a real desktop).
+/// Append a line to ~/Library/Logs/Flushly.log (for diagnosing behaviour on a real desktop).
 func debugLog(_ message: String) {
-    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/SquareSnap.log")
+    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Flushly.log")
     let line = "\(Date()) \(message)\n"
     if let h = try? FileHandle(forWritingTo: url) {
         h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close()

@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "square.dashed", accessibilityDescription: "SquareSnap")
+        statusItem.button?.image = NSImage(systemSymbolName: "square.dashed", accessibilityDescription: "Flushly")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateIcon() {
         statusItem.button?.image = NSImage(
             systemSymbolName: settings.enabled ? "square.fill" : "square.dashed",
-            accessibilityDescription: "SquareSnap")
+            accessibilityDescription: "Flushly")
     }
 
     // MARK: - Menu
@@ -150,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("Launch at Login", #selector(toggleLogin), state: SMAppService.mainApp.status == .enabled))
-        menu.addItem(item("Quit SquareSnap", #selector(NSApplication.terminate(_:)), key: "q"))
+        menu.addItem(item("Quit Flushly", #selector(NSApplication.terminate(_:)), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, state: Bool? = nil, key: String = "") -> NSMenuItem {

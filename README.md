@@ -1,11 +1,11 @@
-# SquareSnap
+# Flushly
 
 Menu-bar app for macOS 14+ (built for Sequoia). For the apps you choose, it gives their windows **squared-off corners** (a solid backing fills the rounded corners) when a window fills the whole top of the screen (touching the menu bar, edge to edge). It never moves or resizes windows.
 
 ## Build and run
 
 ```sh
-./build.sh            # → build/SquareSnap.app (signed with your Developer ID if available)
+./build.sh            # → build/Flushly.app (signed with your Developer ID if available)
 ./build.sh --install  # → copies to /Applications and launches
 ```
 
