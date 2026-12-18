@@ -229,9 +229,9 @@ final class WindowManager {
             }
             // CG bounds are top-left origin; AppKit frames are bottom-left.
             var frame = NSRect(x: cgRect.minX, y: primaryHeight - cgRect.maxY, width: cgRect.width, height: cgRect.height)
-            // Apps refuse to sit under the menu bar, leaving a thin strip of desktop above a pinned window.
+            // Apps refuse to sit under the menu bar, leaving a thin strip of desktop above a window dragged to the top.
             // The filler is borderless (not constrained), so stretch it up to cover that strip.
-            if settings.snapToTop, let visible = visibleFrameInAXCoords(for: cgRect),
+            if let visible = visibleFrameInAXCoords(for: cgRect),
                cgRect.minY <= visible.minY + 0.5, cgRect.minY > visible.minY - Self.menuBarOverlap - 0.5 {
                 frame.size.height += cgRect.minY - (visible.minY - Self.menuBarOverlap)
             }

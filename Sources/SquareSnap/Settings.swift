@@ -40,7 +40,7 @@ final class Settings {
 
     private init() {
         defaults.register(defaults: [
-            Key.enabled: true, Key.snapToTop: true, Key.squareCorners: true,
+            Key.enabled: true, Key.snapToTop: false, Key.squareCorners: true,
             Key.cornerColor: "auto", Key.bundleIDs: [String](),
         ])
     }
