@@ -1,6 +1,6 @@
 # SquareSnap
 
-Menu-bar app for macOS 14+ (built for Sequoia). For the apps you choose, it gives their windows **squared-off corners** (a solid backing fills the rounded corners) and can pin each window's top edge **flush to the menu bar**. It never changes a window's size.
+Menu-bar app for macOS 14+ (built for Sequoia). For the apps you choose, it gives their windows **squared-off corners** (a solid backing fills the rounded corners) when a window fills the whole top of the screen (touching the menu bar, edge to edge). It can also pin each window's top edge **flush to the menu bar**. It never changes a window's size.
 
 ## Build and run
 

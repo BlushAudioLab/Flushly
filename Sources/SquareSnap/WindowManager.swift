@@ -227,9 +227,14 @@ final class WindowManager {
                 removeFiller(wid)
                 continue
             }
+            // Only square off a window that fills the whole top of its screen: touching the menu bar, edge to edge.
             guard settings.enabled, settings.squareCorners,
                   let cgRect = onScreen[wid],
+                  let visible = visibleFrameInAXCoords(for: cgRect),
+                  Self.spansTop(cgRect, of: visible),
                   bool(filler.axWindow, "AXFullScreen") != true else {
+                filler.settle?.cancel()
+                filler.settle = nil
                 if filler.window.isVisible { filler.window.orderOut(nil) }
                 continue
             }
@@ -237,10 +242,7 @@ final class WindowManager {
             var frame = NSRect(x: cgRect.minX, y: primaryHeight - cgRect.maxY, width: cgRect.width, height: cgRect.height)
             // Apps refuse to sit under the menu bar, leaving a thin strip of desktop above a window dragged to the top.
             // The filler is borderless (not constrained), so stretch it up to cover that strip.
-            if let visible = visibleFrameInAXCoords(for: cgRect),
-               cgRect.minY <= visible.minY + 0.5, cgRect.minY > visible.minY - Self.menuBarOverlap - 0.5 {
-                frame.size.height += cgRect.minY - (visible.minY - Self.menuBarOverlap)
-            }
+            frame.size.height += max(0, cgRect.minY - (visible.minY - Self.menuBarOverlap))
             // The window moved or resized: hide the filler instead of visibly chasing it, and bring it back once still.
             if filler.window.isVisible, filler.window.frame != frame {
                 filler.window.orderOut(nil)
@@ -251,6 +253,14 @@ final class WindowManager {
             if filler.window.frame != frame { filler.window.setFrame(frame, display: true) }
             filler.window.order(.below, relativeTo: Int(wid))
         }
+    }
+
+    /// True when the window's top edge is at the menu bar and it reaches both sides of the screen.
+    private static func spansTop(_ r: CGRect, of visible: CGRect) -> Bool {
+        let tolerance: CGFloat = 2
+        return abs(r.minY - visible.minY) <= tolerance + menuBarOverlap
+            && r.minX <= visible.minX + tolerance
+            && r.maxX >= visible.maxX - tolerance
     }
 
     /// Re-show a hidden filler once its window has stopped changing and the mouse button is up.
