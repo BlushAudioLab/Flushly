@@ -8,7 +8,6 @@ final class Settings {
 
     private enum Key {
         static let enabled = "enabled"
-        static let snapToTop = "snapToTop"
         static let squareTop = "squareTopCorners"
         static let squareBottom = "squareBottomCorners"
         static let cornerColor = "cornerColor"
@@ -43,7 +42,7 @@ final class Settings {
 
     private init() {
         defaults.register(defaults: [
-            Key.enabled: true, Key.snapToTop: false, Key.squareTop: true, Key.squareBottom: true,
+            Key.enabled: true, Key.squareTop: true, Key.squareBottom: true,
             Key.cornerColor: "match", Key.bundleIDs: [String](),
         ])
     }
@@ -51,12 +50,6 @@ final class Settings {
     var enabled: Bool {
         get { defaults.bool(forKey: Key.enabled) }
         set { defaults.set(newValue, forKey: Key.enabled); onChange?() }
-    }
-
-    /// Pin the window's top edge to the bottom of the menu bar.
-    var snapToTop: Bool {
-        get { defaults.bool(forKey: Key.snapToTop) }
-        set { defaults.set(newValue, forKey: Key.snapToTop); onChange?() }
     }
 
     /// Square off the top corners of windows that span the top of the screen.

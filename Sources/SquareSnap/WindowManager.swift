@@ -71,7 +71,7 @@ private final class CornerFiller {
     }
 }
 
-/// Watches the windows of selected apps: pins them flush to the menu bar and backs them with corner fillers.
+/// Watches the windows of selected apps and backs them with corner fillers.
 @MainActor
 final class WindowManager {
     private var observers: [pid_t: AXObserver] = [:]
@@ -129,13 +129,12 @@ final class WindowManager {
         sync()
     }
 
-    /// Re-apply settings (colour, pinning) to everything.
+    /// Re-apply settings (colours, which corners) to everything.
     func refreshAll() {
         for wid in fillers.keys { applyColor(wid) }
         if settings.cornerColor == .match {
             for (wid, f) in fillers where f.window.isVisible { sampler.sample(wid) }
         }
-        for f in fillers.values { apply(f.axWindow) }
         sync()
     }
 
@@ -189,7 +188,7 @@ final class WindowManager {
         tracked = tracked.filter { fillers[$0] != nil }
     }
 
-    /// Start managing one window: per-window notifications, a filler, and pinning.
+    /// Start managing one window: per-window notifications and a filler.
     private func track(_ window: AXUIElement, pid: pid_t) {
         guard isManageable(window), let wid = windowID(window), !tracked.contains(wid),
               let observer = observers[pid] else { return }
@@ -197,12 +196,11 @@ final class WindowManager {
         debugLog("tracking window \(wid) of pid \(pid)")
         for n in Self.windowNotifications { AXObserverAddNotification(observer, window, n as CFString, refcon) }
         fillers[wid] = CornerFiller(axWindow: window, pid: pid, color: settings.resolvedCornerColor)
-        apply(window)
+        applyColor(wid)
     }
 
     private func removeFiller(_ wid: CGWindowID) {
         tracked.remove(wid)
-        pending.removeValue(forKey: wid)?.cancel()
         sampler.forget(wid)
         if let f = fillers.removeValue(forKey: wid) { f.settle?.cancel(); f.window.orderOut(nil) }
     }
@@ -217,12 +215,9 @@ final class WindowManager {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 MainActor.assumeIsolated {
                     self?.track(element, pid: pid)
-                    self?.apply(element)
                     self?.sync()
                 }
             }
-        case kAXWindowMovedNotification, kAXWindowResizedNotification:
-            applySoon(element)
         default:
             break
         }
@@ -346,50 +341,11 @@ final class WindowManager {
         return !(info?.isEmpty ?? true)
     }
 
-    // MARK: - Pinning to the menu bar
+    // MARK: - Screen geometry
 
     /// Points by which the reserved menu-bar area exceeds what's drawn (measured on a notched MacBook, Sequoia).
+    /// Windows can't move into that strip, so the filler stretches up over it.
     static let menuBarOverlap: CGFloat = 1
-
-    /// Pending debounced adjustments, so we don't fight a live drag.
-    private var pending: [CGWindowID: DispatchWorkItem] = [:]
-
-    /// Pin a window once the user has stopped moving or resizing it.
-    private func applySoon(_ window: AXUIElement) {
-        guard let wid = windowID(window) else { apply(window); return }
-        pending[wid]?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                self?.pending[wid] = nil
-                self?.apply(window)
-                self?.sync()
-            }
-        }
-        pending[wid] = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
-    }
-
-    /// Pin the window's top edge to the bottom of the menu bar.
-    private func apply(_ window: AXUIElement) {
-        guard settings.enabled, isManageable(window),
-              let pos = axPoint(window, kAXPositionAttribute),
-              let size = axSize(window, kAXSizeAttribute),
-              let visible = visibleFrameInAXCoords(for: CGRect(origin: pos, size: size)) else { return }
-        // Leave windows alone while they're pushed mostly off-screen (Show Desktop, Stage Manager).
-        let center = CGPoint(x: pos.x + size.width / 2, y: pos.y + size.height / 2)
-        guard visible.insetBy(dx: 0, dy: -visible.minY).contains(center) else { return }
-        var targetPos = pos
-        // macOS reserves slightly more than the menu bar draws, leaving a thin strip; overlap it.
-        if settings.snapToTop { targetPos.y = visible.minY - Self.menuBarOverlap }
-
-        if abs(targetPos.y - pos.y) > 0.5 { setPosition(window, targetPos) }
-    }
-
-    private func setPosition(_ window: AXUIElement, _ point: CGPoint) {
-        var p = point
-        if let v = AXValueCreate(.cgPoint, &p) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, v) }
-    }
-
 
     /// Visible frame (below the menu bar, above the Dock) of the screen holding the window, in AX coordinates
     /// (origin at the top-left of the primary display, y increasing downward).
