@@ -122,7 +122,9 @@ final class WindowManager {
             let name = notification as String
             MainActor.assumeIsolated { manager.handle(element: element, notification: name) }
         }
-        guard AXObserverCreate(pid, callback, &observer) == .success, let observer else { return }
+        let err = AXObserverCreate(pid, callback, &observer)
+        debugLog("observing pid \(pid), result \(err.rawValue)")
+        guard err == .success, let observer else { return }
 
         let app = AXUIElementCreateApplication(pid)
         for n in Self.appNotifications { AXObserverAddNotification(observer, app, n as CFString, refcon) }
@@ -154,6 +156,7 @@ final class WindowManager {
         guard isManageable(window), let wid = windowID(window), !tracked.contains(wid),
               let observer = observers[pid] else { return }
         tracked.insert(wid)
+        debugLog("tracking window \(wid) of pid \(pid)")
         for n in Self.windowNotifications { AXObserverAddNotification(observer, window, n as CFString, refcon) }
         fillers[wid] = CornerFiller(axWindow: window, pid: pid, color: settings.resolvedCornerColor)
         pin(window)

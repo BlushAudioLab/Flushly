@@ -33,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        if isTrusted(prompt: true) {
+        let trusted = isTrusted(prompt: true)
+        debugLog("accessibility trusted = \(trusted)")
+        if trusted {
             manager.start()
         } else {
             // Wait for the user to grant Accessibility access in System Settings.
