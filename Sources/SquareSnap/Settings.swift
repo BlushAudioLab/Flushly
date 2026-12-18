@@ -16,10 +16,11 @@ final class Settings {
     }
 
     enum CornerColor: Equatable {
-        case auto, black, white, custom(String)   // custom = "#RRGGBB"
+        case match, auto, black, white, custom(String)   // match = sample each window; custom = "#RRGGBB"
 
         var storage: String {
             switch self {
+            case .match: "match"
             case .auto: "auto"
             case .black: "black"
             case .white: "white"
@@ -29,6 +30,7 @@ final class Settings {
 
         init(storage: String) {
             switch storage {
+            case "match": self = .match
             case "black": self = .black
             case "white": self = .white
             case let s where s.hasPrefix("#"): self = .custom(s)
@@ -42,7 +44,7 @@ final class Settings {
     private init() {
         defaults.register(defaults: [
             Key.enabled: true, Key.snapToTop: false, Key.squareTop: true, Key.squareBottom: true,
-            Key.cornerColor: "auto", Key.bundleIDs: [String](),
+            Key.cornerColor: "match", Key.bundleIDs: [String](),
         ])
     }
 
@@ -74,13 +76,13 @@ final class Settings {
         set { defaults.set(newValue.storage, forKey: Key.cornerColor); onChange?() }
     }
 
-    /// The fill colour to use right now (Auto follows light/dark mode).
+    /// The fill colour to use right now (Auto follows light/dark mode; Match uses this until sampled).
     var resolvedCornerColor: NSColor {
         switch cornerColor {
         case .black: return .black
         case .white: return .white
         case .custom(let hex): return NSColor(hex: hex) ?? .black
-        case .auto:
+        case .auto, .match:   // .match falls back to this until a window has been sampled
             let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return dark ? NSColor(srgbRed: 0.12, green: 0.12, blue: 0.12, alpha: 1)
                         : NSColor(srgbRed: 0.93, green: 0.93, blue: 0.93, alpha: 1)

@@ -94,6 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        if settings.cornerColor == .match, !manager.sampler.hasAccess {
+            menu.addItem(item("⚠︎ Grant Screen Recording Access (to match colours)…", #selector(grantScreenRecording)))
+            menu.addItem(.separator())
+        }
+
         menu.addItem(item("Enabled", #selector(toggleEnabled), state: settings.enabled))
         menu.addItem(item("Pin to Menu Bar", #selector(toggleSnap), state: settings.snapToTop))
         menu.addItem(item("Square Top Corners", #selector(toggleTop), state: settings.squareTop))
@@ -102,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let colorItem = NSMenuItem(title: "Corner Colour", action: nil, keyEquivalent: "")
         let colorMenu = NSMenu()
         let current = settings.cornerColor
-        for (title, value) in [("Auto (Light/Dark)", Settings.CornerColor.auto), ("Black", .black), ("White", .white)] {
+        for (title, value) in [("Match Window", Settings.CornerColor.match), ("Auto (Light/Dark)", .auto), ("Black", .black), ("White", .white)] {
             let mi = item(title, #selector(chooseColor(_:)), state: current == value)
             mi.representedObject = value.storage
             colorMenu.addItem(mi)
@@ -211,6 +216,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let alert = NSAlert(error: error)
             alert.runModal()
         }
+    }
+
+    @objc private func grantScreenRecording() {
+        manager.sampler.requestAccess()
     }
 
     @objc private func openAccessibilitySettings() {

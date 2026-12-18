@@ -47,9 +47,14 @@ private final class CornerFiller {
         setColor(color)
     }
 
-    func setColor(_ color: NSColor) {
-        top.backgroundColor = color.cgColor
-        bottom.backgroundColor = color.cgColor
+    func setColor(_ color: NSColor) { setColors(top: color.cgColor, bottom: color.cgColor) }
+
+    func setColors(top topColor: CGColor, bottom bottomColor: CGColor) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        top.backgroundColor = topColor
+        bottom.backgroundColor = bottomColor
+        CATransaction.commit()
     }
 
     /// Show the top and/or bottom band. `topExtra` is the strip above the window (under the menu bar) to cover too.
@@ -74,10 +79,12 @@ final class WindowManager {
     private var tracked: Set<CGWindowID> = []
     private var syncTimer: Timer?
     private let settings = Settings.shared
+    let sampler = ColorSampler()
 
     // MARK: - Lifecycle
 
     func start() {
+        sampler.onUpdate = { [weak self] wid in self?.applyColor(wid) }
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reconcile() }
@@ -124,8 +131,10 @@ final class WindowManager {
 
     /// Re-apply settings (colour, pinning) to everything.
     func refreshAll() {
-        let color = settings.resolvedCornerColor
-        for f in fillers.values { f.setColor(color) }
+        for wid in fillers.keys { applyColor(wid) }
+        if settings.cornerColor == .match {
+            for (wid, f) in fillers where f.window.isVisible { sampler.sample(wid) }
+        }
         for f in fillers.values { apply(f.axWindow) }
         sync()
     }
@@ -194,6 +203,7 @@ final class WindowManager {
     private func removeFiller(_ wid: CGWindowID) {
         tracked.remove(wid)
         pending.removeValue(forKey: wid)?.cancel()
+        sampler.forget(wid)
         if let f = fillers.removeValue(forKey: wid) { f.settle?.cancel(); f.window.orderOut(nil) }
     }
 
@@ -221,6 +231,15 @@ final class WindowManager {
 
     private func syncSoon() {
         sync()
+        // Title bars change shade when their app gains or loses focus: re-read the colours once they've redrawn.
+        if settings.cornerColor == .match {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    for (wid, f) in self.fillers where f.window.isVisible { self.sampler.sample(wid) }
+                }
+            }
+        }
         // Ordering changes from activation land a beat later.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated { self?.sync() }
@@ -276,9 +295,12 @@ final class WindowManager {
                 continue
             }
             if filler.settle != nil { continue }
+            let appearing = !filler.window.isVisible
             if filler.window.frame != frame { filler.window.setFrame(frame, display: true) }
             filler.layout(top: squareTop, bottom: squareBottom, topExtra: topExtra)
             filler.window.order(.below, relativeTo: Int(wid))
+            // Window has just settled into place: read its edge colours.
+            if appearing, settings.cornerColor == .match { sampler.sample(wid) }
         }
     }
 
@@ -291,6 +313,17 @@ final class WindowManager {
             ? abs(r.minY - visible.minY) <= tolerance + menuBarOverlap
             : abs(r.maxY - visible.maxY) <= tolerance
         return touches && r.minX <= visible.minX + tolerance && r.maxX >= visible.maxX - tolerance
+    }
+
+    /// Paint a filler: its window's sampled edge colours in Match mode, otherwise the chosen colour.
+    private func applyColor(_ wid: CGWindowID) {
+        guard let filler = fillers[wid] else { return }
+        let fallback = settings.resolvedCornerColor.cgColor
+        if settings.cornerColor == .match, let edges = sampler.colors[wid] {
+            filler.setColors(top: edges.top ?? fallback, bottom: edges.bottom ?? fallback)
+        } else {
+            filler.setColors(top: fallback, bottom: fallback)
+        }
     }
 
     /// Re-show a hidden filler once its window has stopped changing and the mouse button is up.
