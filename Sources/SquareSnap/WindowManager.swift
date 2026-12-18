@@ -17,6 +17,8 @@ private final class CornerFiller {
     let window: NSWindow
     let axWindow: AXUIElement
     let pid: pid_t
+    /// Set while its window is being moved or resized; the filler stays hidden until it settles.
+    var settle: DispatchWorkItem?
 
     init(axWindow: AXUIElement, pid: pid_t, color: NSColor) {
         self.axWindow = axWindow
@@ -75,6 +77,10 @@ final class WindowManager {
         }
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshAll() }
+        }
+        // Catch window drags on the first mouse event, before the filler can lag behind.
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sync() }
         }
         // Safety net for anything the notifications miss (window ordering changes, Space moves…).
         syncTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -168,7 +174,7 @@ final class WindowManager {
     private func removeFiller(_ wid: CGWindowID) {
         tracked.remove(wid)
         pending.removeValue(forKey: wid)?.cancel()
-        if let f = fillers.removeValue(forKey: wid) { f.window.orderOut(nil) }
+        if let f = fillers.removeValue(forKey: wid) { f.settle?.cancel(); f.window.orderOut(nil) }
     }
 
     private func handle(element: AXUIElement, notification: String) {
@@ -235,9 +241,31 @@ final class WindowManager {
                cgRect.minY <= visible.minY + 0.5, cgRect.minY > visible.minY - Self.menuBarOverlap - 0.5 {
                 frame.size.height += cgRect.minY - (visible.minY - Self.menuBarOverlap)
             }
+            // The window moved or resized: hide the filler instead of visibly chasing it, and bring it back once still.
+            if filler.window.isVisible, filler.window.frame != frame {
+                filler.window.orderOut(nil)
+                scheduleSettle(filler)
+                continue
+            }
+            if filler.settle != nil { continue }
             if filler.window.frame != frame { filler.window.setFrame(frame, display: true) }
             filler.window.order(.below, relativeTo: Int(wid))
         }
+    }
+
+    /// Re-show a hidden filler once its window has stopped changing and the mouse button is up.
+    private func scheduleSettle(_ filler: CornerFiller) {
+        filler.settle?.cancel()
+        let work = DispatchWorkItem { [weak self, weak filler] in
+            MainActor.assumeIsolated {
+                guard let self, let filler else { return }
+                if NSEvent.pressedMouseButtons & 1 != 0 { self.scheduleSettle(filler); return }
+                filler.settle = nil
+                self.sync()
+            }
+        }
+        filler.settle = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
     private func windowExists(_ wid: CGWindowID) -> Bool {
