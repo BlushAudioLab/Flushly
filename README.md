@@ -85,3 +85,7 @@ In **System Settings → Desktop & Dock**, turn off **Tiled windows have margins
 ## Privacy
 
 Flushly makes no network connections. The only data it stores is its own preferences: your chosen apps, corner options and colour.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
