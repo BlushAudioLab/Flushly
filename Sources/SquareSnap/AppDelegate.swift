@@ -96,7 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(item("Enabled", #selector(toggleEnabled), state: settings.enabled))
         menu.addItem(item("Pin to Menu Bar", #selector(toggleSnap), state: settings.snapToTop))
-        menu.addItem(item("Square Corners", #selector(toggleCorners), state: settings.squareCorners))
+        menu.addItem(item("Square Top Corners", #selector(toggleTop), state: settings.squareTop))
+        menu.addItem(item("Square Bottom Corners", #selector(toggleBottom), state: settings.squareBottom))
 
         let colorItem = NSMenuItem(title: "Corner Colour", action: nil, keyEquivalent: "")
         let colorMenu = NSMenu()
@@ -157,7 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() { settings.enabled.toggle() }
     @objc private func toggleSnap() { settings.snapToTop.toggle() }
-    @objc private func toggleCorners() { settings.squareCorners.toggle() }
+    @objc private func toggleTop() { settings.squareTop.toggle() }
+    @objc private func toggleBottom() { settings.squareBottom.toggle() }
 
     @objc private func chooseColor(_ sender: NSMenuItem) {
         guard let s = sender.representedObject as? String else { return }

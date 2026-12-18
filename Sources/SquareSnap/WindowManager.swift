@@ -10,39 +10,59 @@ private final class UnconstrainedWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// A borderless, click-through, solid rectangle that sits directly behind a managed window,
-/// filling in the rounded corners so the window reads as square.
+/// A borderless, click-through window that sits directly behind a managed window.
+/// Solid bands along its top and/or bottom show only where the window's rounded corners leave gaps,
+/// so those corners read as square.
 @MainActor
 private final class CornerFiller {
+    /// Deep enough to cover the rounded corner; the rest of each band is hidden behind the window.
+    static let bandDepth: CGFloat = 16
+
     let window: NSWindow
     let axWindow: AXUIElement
     let pid: pid_t
     /// Set while its window is being moved or resized; the filler stays hidden until it settles.
     var settle: DispatchWorkItem?
+    private let top = CALayer()
+    private let bottom = CALayer()
 
     init(axWindow: AXUIElement, pid: pid_t, color: NSColor) {
         self.axWindow = axWindow
         self.pid = pid
         window = UnconstrainedWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.isOpaque = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.hasShadow = false
         window.ignoresMouseEvents = true
-        window.backgroundColor = color
-        // A layer-backed view paints the colour itself, so the window is never left blank after a resize.
         let view = NSView()
         view.wantsLayer = true
-        view.layer?.backgroundColor = color.cgColor
+        view.layer?.addSublayer(top)
+        view.layer?.addSublayer(bottom)
         window.contentView = view
         window.level = .normal
         window.animationBehavior = .none
         // Hidden from Mission Control/Exposé and ⌘` cycling; follows the user between Spaces.
         window.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
+        setColor(color)
     }
 
     func setColor(_ color: NSColor) {
-        window.backgroundColor = color
-        window.contentView?.layer?.backgroundColor = color.cgColor
+        top.backgroundColor = color.cgColor
+        bottom.backgroundColor = color.cgColor
+    }
+
+    /// Show the top and/or bottom band. `topExtra` is the strip above the window (under the menu bar) to cover too.
+    func layout(top showTop: Bool, bottom showBottom: Bool, topExtra: CGFloat) {
+        let size = window.frame.size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        top.isHidden = !showTop
+        bottom.isHidden = !showBottom
+        let topDepth = Self.bandDepth + topExtra
+        top.frame = CGRect(x: 0, y: size.height - topDepth, width: size.width, height: topDepth)
+        bottom.frame = CGRect(x: 0, y: 0, width: size.width, height: Self.bandDepth)
+        CATransaction.commit()
     }
 }
 
@@ -227,11 +247,16 @@ final class WindowManager {
                 removeFiller(wid)
                 continue
             }
-            // Only square off a window that fills the whole top of its screen: touching the menu bar, edge to edge.
-            guard settings.enabled, settings.squareCorners,
-                  let cgRect = onScreen[wid],
-                  let visible = visibleFrameInAXCoords(for: cgRect),
-                  Self.spansTop(cgRect, of: visible),
+            // Square off the top corners only when the window fills the whole top of its screen (touching the
+            // menu bar, edge to edge), and the bottom corners only when it fills the whole bottom (above the Dock).
+            let cgRect = onScreen[wid]
+            let visible = cgRect.flatMap { visibleFrameInAXCoords(for: $0) }
+            var squareTop = false, squareBottom = false
+            if let cgRect, let visible {
+                squareTop = settings.squareTop && Self.spans(.top, cgRect, of: visible)
+                squareBottom = settings.squareBottom && Self.spans(.bottom, cgRect, of: visible)
+            }
+            guard settings.enabled, let cgRect, let visible, squareTop || squareBottom,
                   bool(filler.axWindow, "AXFullScreen") != true else {
                 filler.settle?.cancel()
                 filler.settle = nil
@@ -242,7 +267,8 @@ final class WindowManager {
             var frame = NSRect(x: cgRect.minX, y: primaryHeight - cgRect.maxY, width: cgRect.width, height: cgRect.height)
             // Apps refuse to sit under the menu bar, leaving a thin strip of desktop above a window dragged to the top.
             // The filler is borderless (not constrained), so stretch it up to cover that strip.
-            frame.size.height += max(0, cgRect.minY - (visible.minY - Self.menuBarOverlap))
+            let topExtra = squareTop ? max(0, cgRect.minY - (visible.minY - Self.menuBarOverlap)) : 0
+            frame.size.height += topExtra
             // The window moved or resized: hide the filler instead of visibly chasing it, and bring it back once still.
             if filler.window.isVisible, filler.window.frame != frame {
                 filler.window.orderOut(nil)
@@ -251,16 +277,20 @@ final class WindowManager {
             }
             if filler.settle != nil { continue }
             if filler.window.frame != frame { filler.window.setFrame(frame, display: true) }
+            filler.layout(top: squareTop, bottom: squareBottom, topExtra: topExtra)
             filler.window.order(.below, relativeTo: Int(wid))
         }
     }
 
-    /// True when the window's top edge is at the menu bar and it reaches both sides of the screen.
-    private static func spansTop(_ r: CGRect, of visible: CGRect) -> Bool {
+    private enum Edge { case top, bottom }
+
+    /// True when the window touches that edge of the screen's visible area (menu bar or Dock) and reaches both sides.
+    private static func spans(_ edge: Edge, _ r: CGRect, of visible: CGRect) -> Bool {
         let tolerance: CGFloat = 2
-        return abs(r.minY - visible.minY) <= tolerance + menuBarOverlap
-            && r.minX <= visible.minX + tolerance
-            && r.maxX >= visible.maxX - tolerance
+        let touches = edge == .top
+            ? abs(r.minY - visible.minY) <= tolerance + menuBarOverlap
+            : abs(r.maxY - visible.maxY) <= tolerance
+        return touches && r.minX <= visible.minX + tolerance && r.maxX >= visible.maxX - tolerance
     }
 
     /// Re-show a hidden filler once its window has stopped changing and the mouse button is up.

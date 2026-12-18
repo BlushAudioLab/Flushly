@@ -9,7 +9,8 @@ final class Settings {
     private enum Key {
         static let enabled = "enabled"
         static let snapToTop = "snapToTop"
-        static let squareCorners = "squareCorners"
+        static let squareTop = "squareTopCorners"
+        static let squareBottom = "squareBottomCorners"
         static let cornerColor = "cornerColor"
         static let bundleIDs = "bundleIDs"
     }
@@ -40,7 +41,7 @@ final class Settings {
 
     private init() {
         defaults.register(defaults: [
-            Key.enabled: true, Key.snapToTop: false, Key.squareCorners: true,
+            Key.enabled: true, Key.snapToTop: false, Key.squareTop: true, Key.squareBottom: true,
             Key.cornerColor: "auto", Key.bundleIDs: [String](),
         ])
     }
@@ -56,10 +57,16 @@ final class Settings {
         set { defaults.set(newValue, forKey: Key.snapToTop); onChange?() }
     }
 
-    /// Draw a solid backing behind each window so its rounded corners look square.
-    var squareCorners: Bool {
-        get { defaults.bool(forKey: Key.squareCorners) }
-        set { defaults.set(newValue, forKey: Key.squareCorners); onChange?() }
+    /// Square off the top corners of windows that span the top of the screen.
+    var squareTop: Bool {
+        get { defaults.bool(forKey: Key.squareTop) }
+        set { defaults.set(newValue, forKey: Key.squareTop); onChange?() }
+    }
+
+    /// Square off the bottom corners of windows that span the bottom of the screen (above the Dock).
+    var squareBottom: Bool {
+        get { defaults.bool(forKey: Key.squareBottom) }
+        set { defaults.set(newValue, forKey: Key.squareBottom); onChange?() }
     }
 
     var cornerColor: CornerColor {
