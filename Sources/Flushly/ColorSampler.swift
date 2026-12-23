@@ -44,7 +44,12 @@ final class ColorSampler {
 
     private func scWindow(_ wid: CGWindowID) async -> SCWindow? {
         if let w = scWindows[wid] { return w }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return nil }
+        let fetched: SCShareableContent? = await withCheckedContinuation { cont in
+            SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, _ in
+                cont.resume(returning: content)
+            }
+        }
+        guard let content = fetched else { return nil }
         for w in content.windows { scWindows[w.windowID] = w }
         return scWindows[wid]
     }
@@ -61,8 +66,22 @@ final class ColorSampler {
         config.showsCursor = false
         config.ignoreShadowsSingleWindow = true
         let filter = SCContentFilter(desktopIndependentWindow: window)
-        guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) else { return nil }
+        guard let image = await Self.capture(filter, config) else {
+            // The cached SCWindow may be stale (window closed or recreated); refetch next time.
+            scWindows[window.windowID] = nil
+            return nil
+        }
         return Self.dominantColor(in: image)
+    }
+
+    /// ScreenCaptureKit sometimes calls back with neither an image nor an error. Swift's async bridge of
+    /// captureImage traps on that (try? can't catch it), so use the completion-handler form and treat it as a miss.
+    private nonisolated static func capture(_ filter: SCContentFilter, _ config: SCStreamConfiguration) async -> CGImage? {
+        await withCheckedContinuation { (cont: CheckedContinuation<CGImage?, Never>) in
+            SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) { image, _ in
+                cont.resume(returning: image)
+            }
+        }
     }
 
     /// Most common colour among samples across the strip (skipping the rounded ends), so buttons and tabs don't win.
