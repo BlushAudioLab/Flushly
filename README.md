@@ -6,6 +6,8 @@ On macOS, every window has rounded corners. When a window stretches the full wid
 
 Flushly is a small menu-bar app. It never moves or resizes your windows.
 
+Nobody really needs this. It only exists because I got annoyed at a few pixels of desktop poking out around the window corners and between the menu bar at the top of the window. It doesn't even properly square off the window, it just masks the corners (see [Limitations](#limitations)). If this sort of thing annoys you too, and you don't want to turn off SIP on your Mac, you're welcome.
+
 ## What it does
 
 - **Top corners** are squared off when a window touches the menu bar and reaches both sides of the screen.
@@ -73,6 +75,15 @@ In **System Settings → Desktop & Dock**, turn off **Tiled windows have margins
 - **Corners are filled, not cut.** macOS doesn't let one app change another app's window corner radius unless System Integrity Protection is switched off. Flushly therefore places a borderless window behind each managed window, with coloured bands that show only where the rounded corners leave gaps. The thin outline macOS draws around windows keeps its curve.
 - Full-screen, minimised and non-standard windows (dialogs, panels, sheets) are left alone.
 - Flushly uses `_AXUIElementGetWindow`, a private but long-stable function also used by window managers such as Rectangle and yabai, to match Accessibility windows to on-screen windows. That, and its need for Accessibility access, means Flushly can't be sandboxed or sold in the Mac App Store.
+
+## Alternatives
+
+If you're happy to switch off System Integrity Protection, these tools change the real corner radius by injecting code into other apps, which Flushly can't do:
+
+- [apple-sharpener](https://github.com/aspauldingcode/apple-sharpener), with the [Ammonia](https://github.com/CoreBedtime/ammonia) injector
+- [CornerFix](https://github.com/makalin/CornerFix)
+
+Flushly is for when you'd rather leave SIP on, or can't turn it off, for example on a managed Mac.
 
 ## How it works
 
